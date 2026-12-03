@@ -22,7 +22,7 @@
       "name": "@cortexkit/anthropic-auth-core",
       "version": "1.24.1",
       "dependencies": {
-        "@coleleavitt/anthropic-napi": "https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.0/coleleavitt-anthropic-napi-0.1.0.tgz",
+        "@coleleavitt/anthropic-napi": "https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.1/coleleavitt-anthropic-napi-0.1.1.tgz",
         "xxhash-wasm": "^1.1.0",
       },
     },
@@ -39,8 +39,8 @@
         "opencode-anthropic-auth": "dist/cli.js",
       },
       "dependencies": {
-        "@coleleavitt/anthropic-napi": "https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.0/coleleavitt-anthropic-napi-0.1.0.tgz",
-        "@cortexkit/anthropic-auth-core": "1.24.0",
+        "@coleleavitt/anthropic-napi": "https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.1/coleleavitt-anthropic-napi-0.1.1.tgz",
+        "@cortexkit/anthropic-auth-core": "1.24.1",
         "@opentui/core": "0.5.6",
         "@opentui/solid": "0.5.6",
         "jsonc-parser": "^3.3.1",
@@ -54,7 +54,7 @@
       "name": "@cortexkit/pi-anthropic-auth",
       "version": "1.24.1",
       "dependencies": {
-        "@cortexkit/anthropic-auth-core": "1.24.0",
+        "@cortexkit/anthropic-auth-core": "1.24.1",
       },
       "peerDependencies": {
         "@earendil-works/pi-ai": "*",
@@ -206,7 +206,7 @@
 
     "@cloudflare/workerd-windows-64": ["@cloudflare/workerd-windows-64@1.20260730.1", "", { "os": "win32", "cpu": "x64" }, "sha512-27fAN+vUECW1oYVc1KOcHYpkL8COM2Uxtxql7TL595kxbjoqS5yckw7NLz7bTf2pALFCZWjqXDjZGJ/xbG4ZKQ=="],
 
-    "@coleleavitt/anthropic-napi": ["@coleleavitt/anthropic-napi@https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.0/coleleavitt-anthropic-napi-0.1.0.tgz", {}, "sha512-wRED/cD7ehSSaOh0moKBxVoxWAsXYWjKTIF5ddUrCwxcOFGJ174RH/8k1GPz3NYCck6ehczwutyuJ8US7iKRDA=="],
+    "@coleleavitt/anthropic-napi": ["@coleleavitt/anthropic-napi@https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.1/coleleavitt-anthropic-napi-0.1.1.tgz", {}, "sha512-Dt+UM6Hy5fdjI9HVhGvpQUodK5w2JlkBt9/XRiI8fbddwzEMUjLcrteN2EiEitfr3E/DPiT0g/u9Zy0UtyvFXQ=="],
 
     "@cortexkit/anthropic-auth-core": ["@cortexkit/anthropic-auth-core@workspace:packages/core"],
 

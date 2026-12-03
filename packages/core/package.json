@@ -28,7 +28,7 @@
     "prepublishOnly": "bun run build"
   },
   "dependencies": {
-    "@coleleavitt/anthropic-napi": "https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.0/coleleavitt-anthropic-napi-0.1.0.tgz",
+    "@coleleavitt/anthropic-napi": "https://github.com/coleleavitt/anthropic-rs/releases/download/napi-v0.1.1/coleleavitt-anthropic-napi-0.1.1.tgz",
     "xxhash-wasm": "^1.1.0"
   }
 }

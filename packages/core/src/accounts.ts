@@ -3485,8 +3485,9 @@ function refreshErrorFromAccessFailure(
  * binding refreshes (claimed, compare-and-swap, fail-closed) when the stored
  * one has expired. Nothing here presents a refresh token or writes the store
  * file. The periodic task ({@link startKeepAlive}) calls the store's
- * machine-wide `keepAliveOnce()` — which refreshes only idle accounts whose
- * refresh token is about to lapse — and polls quota for accounts whose access
+ * machine-wide `keepAliveOnce()` — which refreshes only idle accounts that
+ * hold no access token (a refresh never moves a login's deadline) — and
+ * polls quota for accounts whose access
  * token is already live; it never refreshes an account just because its
  * access token expired.
  */

@@ -332,7 +332,7 @@ describe('access tokens', () => {
 })
 
 describe('keep-alive', () => {
-  test('refreshes only an idle row whose refresh token is about to lapse', async () => {
+  test('leaves idle rows alone: a refresh would not move a near deadline', async () => {
     const lapsing = await seedStoreAccount({
       label: 'lapsing',
       expiresAt: Date.now() - HOUR,
@@ -349,15 +349,14 @@ describe('keep-alive', () => {
       refreshExpiresAt: Date.now() + DAY,
     })
     const report = await sharedKeepAliveOnce({ spacingMs: 0 })
-    expect(report.lease).toBe('acquired')
-    expect(report.refreshed.map((entry) => entry.accountId)).toEqual([
-      lapsing.id,
-    ])
-    expect(mock.presented).toEqual([lapsing.refresh])
+    expect(report.lease).toBe('nothing_due')
+    expect(report.refreshed).toEqual([])
+    expect(mock.presented).toEqual([])
     const skipped = new Map(
       report.skipped.map((entry) => [entry.accountId, entry.reason]),
     )
-    expect(skipped.has(healthy.id)).toBe(true)
+    expect(skipped.get(lapsing.id)).toBe('not_due')
+    expect(skipped.get(healthy.id)).toBe('not_due')
     expect(skipped.get(inSession.id)).toBe('session_live')
   })
 })

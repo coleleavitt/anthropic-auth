@@ -189,7 +189,7 @@ describe('keep-alive replaces background rotation', () => {
     expect(quotaCalls).toEqual([])
   })
 
-  test('the tick refreshes an idle account whose refresh token is about to lapse', async () => {
+  test('the tick leaves an idle account alone even when its refresh token is about to lapse', async () => {
     const lapsing = await seedStoreAccount({
       label: 'lapsing',
       expiresAt: Date.now() - HOUR,
@@ -199,10 +199,8 @@ describe('keep-alive replaces background rotation', () => {
     const report = await new FallbackAccountManager({
       configPath,
     }).keepAliveTick()
-    expect(report?.refreshed.map((entry) => entry.accountId)).toEqual([
-      lapsing.id,
-    ])
-    expect(mock.presented).toEqual([lapsing.refresh])
+    expect(report?.refreshed).toEqual([])
+    expect(mock.presented).toEqual([])
   })
 
   test('the tick polls quota for an account whose access token is live, without refreshing', async () => {
