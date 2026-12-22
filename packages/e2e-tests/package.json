@@ -6,6 +6,6 @@
     "test": "bun ../../scripts/test-isolated.ts tests"
   },
   "dependencies": {
-    "@opencode-ai/sdk": "1.18.21"
+    "@opencode-ai/sdk": "1.19.6"
   }
 }
