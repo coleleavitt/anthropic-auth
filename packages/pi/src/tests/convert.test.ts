@@ -4,6 +4,7 @@ import {
   buildAnthropicRequest,
   fromClaudeCodeToolName,
   toClaudeCodeToolName,
+  toPiContext,
 } from '../convert'
 
 function userMsg(text: string): Message {
@@ -980,5 +981,59 @@ describe('convertMessages — signed thinking blocks', () => {
       thinking: 'clean reason',
       signature: 'sig-B',
     })
+  })
+})
+
+describe('toPiContext', () => {
+  const tool = (name: string) =>
+    ({
+      name,
+      description: name,
+      parameters: { type: 'object', properties: {} },
+    }) as any
+
+  test('replays senpi system messages into one prompt and tool set', () => {
+    const context = {
+      messages: [
+        {
+          role: 'system',
+          content: 'base prompt',
+          sections: { rules: 'old rules', env: 'cwd /tmp' },
+          toolsAdded: [tool('bash'), tool('read')],
+          timestamp: 0,
+        },
+        userMsg('hi'),
+        {
+          role: 'configurationUpdate',
+          content: [],
+          effort: 'high',
+          timestamp: 0,
+        },
+        {
+          role: 'system',
+          content: [{ type: 'text', text: 'later note' }],
+          sections: { rules: 'new rules', env: null },
+          toolsRemoved: [{ name: 'read' }],
+          toolsAdded: [tool('edit')],
+          timestamp: 0,
+        },
+        userMsg('again'),
+      ],
+    } as any
+
+    const pi = toPiContext(context)
+
+    expect(pi.systemPrompt).toBe('base prompt\n\nlater note\n\nnew rules')
+    expect(pi.tools?.map((t) => t.name)).toEqual(['bash', 'edit'])
+    expect(pi.messages).toEqual([userMsg('hi'), userMsg('again')])
+  })
+
+  test('returns a Pi context unchanged', () => {
+    const context = {
+      systemPrompt: 'p',
+      messages: [userMsg('hi')],
+      tools: [tool('bash')],
+    }
+    expect(toPiContext(context)).toBe(context)
   })
 })

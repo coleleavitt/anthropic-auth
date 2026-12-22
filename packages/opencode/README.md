@@ -2,7 +2,7 @@
 
 Claude Pro/Max OAuth support for both [OpenCode](https://opencode.ai) and [Pi](https://pi.dev), maintained by CortexKit.
 
-This repo is a Bun workspace monorepo with two user-facing integrations and one shared core package. The OpenCode package is a CortexKit-maintained fork of the original `@ex-machina/opencode-anthropic-auth` plugin. The Pi package is a native Pi provider extension that overrides Pi's built-in Anthropic provider. Both integrations share the same Anthropic OAuth, fallback-account, quota, prompt-cache, relay, dump, and request-signing logic through `@cortexkit/anthropic-auth-core`.
+This repo is a Bun workspace monorepo with two user-facing integrations and one shared core package. The OpenCode package is a CortexKit-maintained fork of the original `@ex-machina/opencode-anthropic-auth` plugin. The Pi package is a native Pi provider extension that overrides Pi's built-in Anthropic provider. Both integrations share the same Anthropic OAuth, fallback-account, quota, prompt-cache, relay, dump, and SSE logic through `@cortexkit/anthropic-auth-core`.
 
 ## Packages
 
@@ -10,7 +10,7 @@ This repo is a Bun workspace monorepo with two user-facing integrations and one 
 | --- | --- | --- |
 | `@cortexkit/opencode-anthropic-auth` | OpenCode | OpenCode plugin and CLI for Claude OAuth, request rewriting, fallback accounts, quotas, cache controls, dumps, and relay setup. |
 | `@cortexkit/pi-anthropic-auth` | Pi | Pi package/extension that registers a CortexKit Anthropic provider under Pi's built-in `anthropic` provider ID. |
-| `@cortexkit/anthropic-auth-core` | Shared | Reusable OAuth, account, quota, cache, relay, dump, SSE, and request-signing logic used by both integrations. |
+| `@cortexkit/anthropic-auth-core` | Shared | Reusable OAuth, account, quota, cache, relay, dump, and SSE logic used by both integrations. |
 
 ## Support matrix
 
@@ -41,14 +41,13 @@ This repo is a Bun workspace monorepo with two user-facing integrations and one 
 - **Live quota visibility**: use `/claude-quota` to see main and fallback quota state, reset times, and refresh errors.
 - **Killswitch**: per-account hard-block thresholds that stop requests before hitting Anthropic's rate limits, with synthetic 429 retry-after when all accounts are exhausted.
 - **User-owned Cloudflare relay**: optionally provision your own Worker relay to reduce repeated client upload bytes for large OpenCode or Pi requests.
-- **Claude-compatible request hardening**: final-body billing signing, safer token refresh persistence, replay-safe fallback retries, and subagent cache isolation.
+- **Request hardening**: safer token refresh persistence, replay-safe fallback retries, and subagent cache isolation.
 
 ## What these integrations do
 
 - Let OpenCode and Pi use Claude Pro/Max OAuth credentials instead of an Anthropic API key.
-- In OpenCode, intercept the final Anthropic request and rewrite it into the Claude-compatible shape expected by Anthropic OAuth access.
-- In Pi, replace Pi's built-in Anthropic provider with a CortexKit provider override that uses the same Claude-compatible request path.
-- Add Claude 2.1.260 billing headers with stable `cc_version` and the native literal `cch=00000` slot.
+- In OpenCode, handle the final Anthropic request through the plugin's fetch/request transform.
+- In Pi, replace Pi's built-in Anthropic provider with a CortexKit provider override built on the same shared core.
 - Support fallback Claude accounts stored in a local per-agent sidecar file.
 - Keep fallback OAuth tokens fresh in the background.
 - Apply quota thresholds before routing to main or fallback accounts.
@@ -443,7 +442,7 @@ Pi exposes `/claude-prime` as a status-only command. Its `on` and `off` argument
 /claude-start
 ```
 
-The bare command fires immediately. The synthetic prompt uses the session's current model, agent, and variant, then travels through the ordinary quota, routing, cache, relay, signing, and response pipeline. OpenCode shapes that OAuth request to `max_tokens: 1` while keeping streaming enabled, and correlates the request by its synthetic message ID. A queued modal is a request to start the turn, not a provider-success claim.
+The bare command fires immediately. The synthetic prompt uses the session's current model, agent, and variant, then travels through the ordinary quota, routing, cache, relay, and response pipeline. OpenCode shapes that OAuth request to `max_tokens: 1` while keeping streaming enabled, and correlates the request by its synthetic message ID. A queued modal is a request to start the turn, not a provider-success claim.
 
 > [!IMPORTANT]
 > This is a real billed request. The one-token limit reduces generated output only; Anthropic still charges for prompt-cache reads and any new cache writes. Use it when you plan to resume the session before the refreshed cache expires.
@@ -670,7 +669,7 @@ Dump state is persisted in the active sidecar config as `dump.enabled` (`~/.conf
 | `ANTHROPIC_IDENTITY_TOKEN_FILE` / `ANTHROPIC_IDENTITY_TOKEN` | Rotating projected or inline WIF assertion. |
 | `ANTHROPIC_WORKSPACE_ID` | Optional multi-workspace WIF selector. |
 | `CLAUDE_TRUSTED_DEVICE_TOKEN` | Trusted-device override for explicit Remote Control/Cowork calls only. |
-| `CLAUDE_CODE_OAUTH_CLIENT_ID` | Override the public PKCE OAuth client ID, matching Claude Code and the Rust `anthropic` crate. |
+| `CLAUDE_CODE_OAUTH_CLIENT_ID` | Override the public PKCE OAuth client ID. |
 | `ANTHROPIC_INSECURE` | Set to `1` or `true` to skip TLS verification when `ANTHROPIC_BASE_URL` is set. |
 | `OPENCODE_ANTHROPIC_AUTH_FILE` | Override the OpenCode sidecar config path. |
 | `OPENCODE_ANTHROPIC_AUTH_FALLBACK_MODE` | Set to `legacy` to bypass Anthropic's server policy and use deterministic 10-response client recovery exclusively. The default tries server-side safety fallback first and uses client recovery as a backstop. |
@@ -679,20 +678,17 @@ Dump state is persisted in the active sidecar config as `dump.enabled` (`~/.conf
 | `CLOUDFLARE_API_TOKEN` | Cloudflare token used by `bunx @cortexkit/opencode-anthropic-auth relay setup`. Not stored. |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID used by relay setup. |
 
-## Request rewriting
+## Request handling
 
 For Claude Pro/Max OAuth requests, the plugin works at the final Anthropic wire-request layer:
 
 1. Rewrites request URLs when `ANTHROPIC_BASE_URL` is configured.
-2. Normalizes Claude-compatible OAuth headers and beta flags.
-3. Removes OpenCode-specific identity text from system blocks.
-4. Prepends Claude Code identity and billing-header blocks.
-5. Rewrites cache controls according to `/claude-cache` mode.
-6. Renames MCP tool names into Claude-compatible PascalCase form.
-7. Opts eligible Fable 5 and Opus 5 OAuth requests into Anthropic's server-side safety fallback, restores stored fallback boundaries, and activates replay-safe client recovery if the response still refuses.
-8. Computes Claude 2.1.233 `cch` with seed `0x4d659218e32a3268` over the canonical preimage with every model value emptied and every integer max-token field removed, then patches only the five-character billing slot in the unchanged wire body.
+2. Applies the OAuth headers and beta flags for the active account.
+3. Rewrites cache controls according to `/claude-cache` mode.
+4. Renames MCP tool names into Claude-compatible PascalCase form.
+5. Opts eligible Fable 5 and Opus 5 OAuth requests into Anthropic's server-side safety fallback, restores stored fallback boundaries, and activates replay-safe client recovery if the response still refuses.
 
-The sanitizer is anchor-based: it removes paragraphs containing known OpenCode documentation or source anchors, performs a small set of inline replacements, and preserves the rest of the prompt including user/project instructions, tool policy, environment context, and file paths.
+The system-prompt sanitizer is anchor-based: it removes paragraphs containing known OpenCode documentation or source anchors, performs a small set of inline replacements, and preserves the rest of the prompt including user/project instructions, tool policy, environment context, and file paths.
 
 ## Development
 

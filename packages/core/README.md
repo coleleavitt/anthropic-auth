@@ -1,6 +1,6 @@
 # @cortexkit/anthropic-auth-core
 
-Shared Anthropic OAuth/WIF lifecycle, localhost callback, native secure-credential discovery, Rust-compatible account store, persistent device identity, trusted-device/attestation/Cowork protocols, quota, routing, cache, relay, dump, and exact Claude Code 2.1.233 request-signing helpers used by CortexKit's OpenCode and Pi integrations.
+Shared Anthropic OAuth/WIF lifecycle, localhost callback, native secure-credential discovery, Rust-compatible account store, persistent device identity, trusted-device/attestation/Cowork protocols, quota, routing, cache, relay, and dump logic used by CortexKit's OpenCode and Pi integrations.
 
 ## Account store (Rust binding)
 

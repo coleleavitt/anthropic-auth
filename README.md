@@ -2,7 +2,7 @@
 
 Claude Pro/Max OAuth support for both [OpenCode](https://opencode.ai) and [Pi](https://pi.dev), maintained by CortexKit.
 
-This repo is a Bun workspace monorepo with two user-facing integrations and one shared core package. The OpenCode package is a CortexKit-maintained fork of the original `@ex-machina/opencode-anthropic-auth` plugin. The Pi package is a native Pi provider extension that overrides Pi's built-in Anthropic provider. Both integrations share the same Anthropic OAuth, fallback-account, quota, prompt-cache, relay, dump, and request-signing logic through `@cortexkit/anthropic-auth-core`.
+This repo is a Bun workspace monorepo with two user-facing integrations and one shared core package. The OpenCode package is a CortexKit-maintained fork of the original `@ex-machina/opencode-anthropic-auth` plugin. The Pi package is a native Pi provider extension that overrides Pi's built-in Anthropic provider. Both integrations share the same Anthropic OAuth, fallback-account, quota, prompt-cache, relay, dump, and SSE logic through `@cortexkit/anthropic-auth-core`.
 
 ## Packages
 
@@ -10,7 +10,7 @@ This repo is a Bun workspace monorepo with two user-facing integrations and one 
 | --- | --- | --- |
 | `@cortexkit/opencode-anthropic-auth` | OpenCode | OpenCode plugin and CLI for Claude OAuth, request rewriting, fallback accounts, quotas, cache controls, dumps, and relay setup. |
 | `@cortexkit/pi-anthropic-auth` | Pi | Pi package/extension that registers a CortexKit Anthropic provider under Pi's built-in `anthropic` provider ID. |
-| `@cortexkit/anthropic-auth-core` | Shared | Reusable OAuth, account, quota, cache, relay, dump, SSE, and request-signing logic used by both integrations. |
+| `@cortexkit/anthropic-auth-core` | Shared | Reusable OAuth, account, quota, cache, relay, dump, and SSE logic used by both integrations. |
 
 ## Support matrix
 
@@ -29,7 +29,7 @@ This repo is a Bun workspace monorepo with two user-facing integrations and one 
 ## What CortexKit adds over the original plugin
 
 - **Complete Claude auth lifecycle**: automatic localhost OAuth callbacks with manual fallback, persisted access/refresh expiries, compare-and-swap token rotation, explicit remote revocation, and opt-in import from native Claude secure storage or `~/.claude/.credentials.json`.
-- **Workload Identity Federation**: first-party organization/workspace WIF with optional service-account targeting, official environment precedence, rotating projected identity-token files, single-flight refresh, and a standard bearer route that never receives Claude subscription identity/body rewrites.
+- **Workload Identity Federation**: first-party organization/workspace WIF with optional service-account targeting, official environment precedence, rotating projected identity-token files, single-flight refresh, and a standard bearer route that uses plain bearer authentication.
 - **Device compatibility**: a persistent installation-wide 32-byte device ID, auxiliary private trusted-device storage/enrollment, Remote Control attestation filtering, and Cowork P-256 registration/session binding helpers.
 - **Fallback Claude accounts**: keep each agent's normal Anthropic login as the primary account, then route to ordered fallback OAuth accounts on auth/quota/rate-limit failures.
 - **Routing modes**: use `/claude-routing sticky-balanced` to distribute cold sessions by current OAuth quota headroom while keeping each session on one account, or choose `main-first` / `fallback-first` ordering.
@@ -45,14 +45,13 @@ This repo is a Bun workspace monorepo with two user-facing integrations and one 
 - **Quota sidebar widget**: register the OpenCode TUI plugin in `tui.json` to render a live sidebar with per-account quota, routing, cache, and health state.
 - **Killswitch**: per-account hard-block thresholds that stop requests before hitting Anthropic's rate limits, with synthetic 429 retry-after when all accounts are exhausted.
 - **User-owned Cloudflare relay**: optionally provision your own Worker relay to reduce repeated client upload bytes for large OpenCode or Pi requests.
-- **Claude-compatible request hardening**: final-body billing signing, safer token refresh persistence, replay-safe fallback retries, and subagent cache isolation.
+- **Request hardening**: safer token refresh persistence, replay-safe fallback retries, and subagent cache isolation.
 
 ## What these integrations do
 
 - Let OpenCode and Pi use Claude Pro/Max OAuth credentials instead of an Anthropic API key.
-- In OpenCode, intercept the final Anthropic request and rewrite it into the Claude-compatible shape expected by Anthropic OAuth access.
-- In Pi, replace Pi's built-in Anthropic provider with a CortexKit provider override that uses the same Claude-compatible request path.
-- Add Claude 2.1.260 billing headers with stable `cc_version` and the native literal `cch=00000` slot.
+- In OpenCode, handle the final Anthropic request through the plugin's fetch/request transform.
+- In Pi, replace Pi's built-in Anthropic provider with a CortexKit provider override built on the same shared core.
 - Support fallback Claude accounts stored in a local per-agent sidecar file.
 - Keep fallback OAuth tokens fresh in the background.
 - Apply quota thresholds before routing to main or fallback accounts.
@@ -540,7 +539,7 @@ Pi exposes `/claude-prime` as a status-only command. Its `on` and `off` argument
 /claude-start
 ```
 
-The bare command fires immediately. The synthetic prompt uses the session's current model, agent, and variant, then travels through the ordinary quota, routing, cache, relay, signing, and response pipeline. OpenCode shapes that OAuth request to `max_tokens: 1` while keeping streaming enabled, and correlates the request by its synthetic message ID. A queued modal is a request to start the turn, not a provider-success claim.
+The bare command fires immediately. The synthetic prompt uses the session's current model, agent, and variant, then travels through the ordinary quota, routing, cache, relay, and response pipeline. OpenCode shapes that OAuth request to `max_tokens: 1` while keeping streaming enabled, and correlates the request by its synthetic message ID. A queued modal is a request to start the turn, not a provider-success claim.
 
 > [!IMPORTANT]
 > This is a real billed request. The one-token limit reduces generated output only; Anthropic still charges for prompt-cache reads and any new cache writes. Use it when you plan to resume the session before the refreshed cache expires.
@@ -698,7 +697,7 @@ Dump state is persisted in the active sidecar config as `dump.enabled` (`~/.conf
 | `ANTHROPIC_WORKSPACE_ID` | Optional workspace selector for multi-workspace federation rules. |
 | `ANTHROPIC_IDENTITY_TOKEN_FILE` / `ANTHROPIC_IDENTITY_TOKEN` | Rotating projected OIDC assertion file (preferred) or inline assertion. |
 | `CLAUDE_TRUSTED_DEVICE_TOKEN` | Native trusted-device override for explicit Remote Control/Cowork requests only. Never attached to Messages requests. |
-| `CLAUDE_CODE_OAUTH_CLIENT_ID` | Override the public PKCE OAuth client ID, matching Claude Code and the Rust `anthropic` crate. |
+| `CLAUDE_CODE_OAUTH_CLIENT_ID` | Override the public PKCE OAuth client ID. |
 | `ANTHROPIC_INSECURE` | Set to `1` or `true` to skip TLS verification when `ANTHROPIC_BASE_URL` is set. |
 | `OPENCODE_ANTHROPIC_AUTH_FILE` | Override the OpenCode sidecar config path. |
 | `OPENCODE_ANTHROPIC_AUTH_FALLBACK_MODE` | Set to `legacy` to bypass Anthropic's server policy and use deterministic 10-response client recovery exclusively. The default tries server-side safety fallback first and uses client recovery as a backstop. |
@@ -712,20 +711,17 @@ Dump state is persisted in the active sidecar config as `dump.enabled` (`~/.conf
 | `CLOUDFLARE_API_TOKEN` | Cloudflare token used by `bunx @cortexkit/opencode-anthropic-auth relay setup`. Not stored. |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID used by relay setup. |
 
-## Request rewriting
+## Request handling
 
 For Claude Pro/Max OAuth requests, the plugin works at the final Anthropic wire-request layer:
 
 1. Rewrites request URLs when `ANTHROPIC_BASE_URL` is configured.
-2. Normalizes Claude-compatible OAuth headers and beta flags.
-3. Removes OpenCode-specific identity text from system blocks.
-4. Prepends Claude Code identity and billing-header blocks.
-5. Rewrites cache controls according to `/claude-cache` mode.
-6. Renames MCP tool names into Claude-compatible PascalCase form.
-7. Opts eligible Fable 5 and Opus 5 OAuth requests into Anthropic's server-side safety fallback, restores stored fallback boundaries, and activates replay-safe client recovery if the response still refuses.
-8. Keeps Claude Code 2.1.260's literal `cch=00000` billing slot. Legacy xxHash64/canonical-preimage helpers remain diagnostic-only and do not mutate the wire body.
+2. Applies the OAuth headers and beta flags for the active account.
+3. Rewrites cache controls according to `/claude-cache` mode.
+4. Renames MCP tool names into Claude-compatible PascalCase form.
+5. Opts eligible Fable 5 and Opus 5 OAuth requests into Anthropic's server-side safety fallback, restores stored fallback boundaries, and activates replay-safe client recovery if the response still refuses.
 
-The sanitizer is anchor-based: it removes paragraphs containing known OpenCode documentation or source anchors, performs a small set of inline replacements, and preserves the rest of the prompt including user/project instructions, tool policy, environment context, and file paths.
+The system-prompt sanitizer is anchor-based: it removes paragraphs containing known OpenCode documentation or source anchors, performs a small set of inline replacements, and preserves the rest of the prompt including user/project instructions, tool policy, environment context, and file paths.
 
 ## Development
 
@@ -801,7 +797,7 @@ The release workflow runs checks, publishes the core, OpenCode, and Pi packages 
 
 ## Investigation reports
 
-- [Final Pi refusal and cancellation report](FINAL_REPORT.md) — implemented fixes, explicit regression gates, Prime trace reconstruction, and Claude Code 2.1.268 artifact provenance.
+- [Final Pi refusal and cancellation report](FINAL_REPORT.md) — implemented fixes, explicit regression gates, Prime trace reconstruction, and artifact provenance.
 - [Detailed refusal/retry/cancellation evidence](docs/investigations/2026-09-11-pi-refusal-retry-cancellation.md)
 - [Retained validation summary](docs/investigations/2026-09-11-pi-refusal-validation.txt)
 

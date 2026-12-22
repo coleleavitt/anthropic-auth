@@ -1,5 +1,8 @@
 /**
- * OpenCode 2 host entry.
+ * Server entry for both OpenCode hosts.
+ *
+ * The default export carries `server` for OpenCode 1.x (the V1 plugin) and
+ * `setup` for OpenCode 2. Each host reads only its own key.
  *
  * OpenCode 2 does not run V1 plugin hooks: it validates a default export of
  * `{ id, setup }` and hands `setup` a domain context (integration, session,
@@ -116,6 +119,17 @@ export type V2Context = {
           providerID: string,
           modelID: string,
           update: (model: { cost?: unknown }) => void,
+        ) => void
+      }) => void,
+    ) => Promise<Registration>
+  }
+  provider: {
+    transform: (
+      cb: (editor: {
+        get: (providerID: string) => unknown | undefined
+        update: (
+          providerID: string,
+          update: (provider: { activation?: string }) => void,
         ) => void
       }) => void,
     ) => Promise<Registration>
@@ -524,6 +538,24 @@ export async function setup(context: V2Context) {
     }),
   )
 
+  // -- Provider: list the Anthropic provider from the shared store ----------
+  // V2 lists a provider only when its activation is "enabled" or its
+  // integration has a connection (packages/core/src/provider.ts). The shared
+  // account store authenticates requests through the http.request bridge below
+  // without an OpenCode connection, so enable the provider directly when the
+  // store can serve; otherwise OpenCode surfaces no anthropic/* models.
+  if (await getFetch()) {
+    registrations.push(
+      await context.provider.transform((editor) => {
+        if (editor.get(INTEGRATION_ID)) {
+          editor.update(INTEGRATION_ID, (provider) => {
+            provider.activation = 'enabled'
+          })
+        }
+      }),
+    )
+  }
+
   // -- Requests: route Anthropic HTTP through the V1 fetch ------------------
   registrations.push(
     await context.session.hook(
@@ -733,5 +765,6 @@ export async function setup(context: V2Context) {
 
 export default {
   id: PLUGIN_ID,
+  server: AnthropicAuthPlugin,
   setup,
 }

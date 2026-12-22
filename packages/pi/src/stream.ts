@@ -87,7 +87,11 @@ import {
   type ThinkingContent,
   type ToolCall,
 } from '@earendil-works/pi-ai'
-import { buildAnthropicRequest, fromClaudeCodeToolName } from './convert.ts'
+import {
+  buildAnthropicRequest,
+  fromClaudeCodeToolName,
+  toPiContext,
+} from './convert.ts'
 import { getPiAccountStoragePath } from './paths.ts'
 import {
   accountSpanId,
@@ -2062,9 +2066,10 @@ async function executeWithRetry(
 
 export function streamCortexKitAnthropic(
   model: Model<Api>,
-  context: Context,
+  hostContext: Context,
   options?: SimpleStreamOptions,
 ): AssistantMessageEventStream {
+  const context = toPiContext(hostContext)
   const stream = createAssistantMessageEventStream()
 
   void (async () => {

@@ -12,8 +12,8 @@ Guidance for future audits of intentional tradeoffs in this repository.
 ## Cache and request transforms
 
 - **Pi cache-marker behavior intentionally does not yet mirror OpenCode hybrid anchoring.** OpenCode receives already-shaped provider request JSON and has Magic Context-specific anchor logic; Pi builds Anthropic bodies from Pi messages. Treat Pi cache parity as a product/design task rather than a drive-by perf fix.
-- **CCH/signing and cache rewrites parse/stringify request bodies.** This is expected because signing must cover the final serialized body and cache markers are JSON-structural. Optimizations should preserve exact wire-body semantics and be backed by benchmarks.
-- **Relay patch creation is linear in body size.** This is currently acceptable relative to JSON serialization/signing and network upload costs. Replacing it should be justified by measurements and must preserve hash-gated reconstruction.
+- **Body transforms and cache rewrites parse/stringify request bodies.** This is expected because body transforms operate on the final serialized body and cache markers are JSON-structural. Optimizations should preserve exact wire-body semantics and be backed by benchmarks.
+- **Relay patch creation is linear in body size.** This is currently acceptable relative to JSON serialization and network upload costs. Replacing it should be justified by measurements and must preserve hash-gated reconstruction.
 
 ## Quota and fallback policy
 

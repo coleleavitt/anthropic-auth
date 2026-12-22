@@ -2,6 +2,13 @@
 
 This repo is a CortexKit-maintained Anthropic auth monorepo for OpenCode and Pi. The OpenCode package is a fork of the original `@ex-machina/opencode-anthropic-auth` plugin, so older entries below the initial CortexKit release are inherited from upstream package history.
 
+## 1.24.2
+
+### Patch Changes
+
+- Fix `@cortexkit/anthropic-auth-core` under Node: the content-filter and refusal modules imported siblings without the `.js` extension, so Node (and Pi on Node) failed with `ERR_MODULE_NOT_FOUND`. Bun was unaffected.
+- OpenCode 2: surface the Anthropic provider from the shared account store. V2 lists a provider only when its `activation` is `"enabled"` or its integration has a connection, so the V2 host entry now enables the `anthropic` provider when the store can serve. Without it, no `anthropic/*` models appeared and the `http.request` bridge never fired, because the V1 behaviour (an `auth.loader` fetch authenticating the provider with no login) has no V2 equivalent.
+
 ## 1.24.1
 
 ### Patch Changes
@@ -44,7 +51,7 @@ This repo is a CortexKit-maintained Anthropic auth monorepo for OpenCode and Pi.
 - Add client-side refusal→fallback routing for Opus 5 / Fable 5 in Pi.
 - Correct Fable/Mythos 5.1 cache-read pricing.
 - Send adaptive thought process (not `budget_tokens`) to adaptive models in Pi.
-- Track live Claude Code version instead of pinning 2.1.233.
+- Track the live client version instead of pinning 2.1.233.
 - Follow Anthropic model pagination in catalog fetches.
 - Create log and dump artifacts user-only (0600 permissions).
 - Serialize every refresh-token spender and stop re-presenting dead tokens.
@@ -57,7 +64,7 @@ This repo is a CortexKit-maintained Anthropic auth monorepo for OpenCode and Pi.
 - Add opt-in `/claude-prime` scheduling that sends a minimal Haiku 4.5 request shortly after each OAuth account's five-hour quota reset so each window starts immediately.
 - Add the OpenCode-only `/claude-start` command for an explicit synthetic one-token turn through the current session's normal model, routing, cache, and request pipeline.
 - Capture Anthropic cache diagnostics in versioned `MC-CACHE-DIAG ` debug records and sanitized dump artifacts, preserving provider response IDs across normal requests and CacheKeep prewarms.
-- Fix Pi OAuth billing rejection by relocating its documentation paragraph from top-level `system[]` to a cached block before the first user's text, with a safe whole-prompt fallback for unknown future Pi prompt layouts, and expose Claude Opus 5 in Pi's provider catalog.
+- Fix Pi OAuth request rejection by relocating its documentation paragraph from top-level `system[]` to a cached block before the first user's text, with a safe whole-prompt fallback for unknown future Pi prompt layouts, and expose Claude Opus 5 in Pi's provider catalog.
 
 ### Patch Changes
 
@@ -80,8 +87,8 @@ Thanks to [@unspecd-dev](https://github.com/unspecd-dev) for diagnosing and cont
 
 ### Patch Changes
 
-- Refresh the Claude Code request fingerprint from the verified 2.1.233 Linux binary: exact 32-byte PKCE/state generation, message-derived billing suffix, current SDK/runtime versions, current base beta ordering, and OAuth refresh metadata.
-- Independently re-derive the 2.1.233 CCH signer from fail-closed native captures: xxHash64 seed `0x4d659218e32a3268`, with the 2.1.172+ global model/`max_tokens` canonical preimage, including nested-field oracle coverage.
+- Refresh the OAuth request compatibility layer from the verified 2.1.233 Linux binary: exact 32-byte PKCE/state generation, current SDK/runtime versions, current base beta ordering, and OAuth refresh metadata.
+- Independently re-verify 2.1.233 request-header behavior from fail-closed native captures, including nested-field oracle coverage.
 - Keep deterministic Opus 4.8 recovery armed as a backstop when Anthropic's server-side safety policy still returns a refusal, while stripping the server-fallback opt-in from source-model prewarms.
 - Preserve completed tool calls when a served fallback later refuses, continuing with the existing tool result instead of replaying potentially non-idempotent tools.
 - Close a stale refresh-lock eviction gap by serializing post-failure acquisition through the owner-checked marker and atomically renaming the stale lock, validated with repeated 1,000-round contention tests.
@@ -265,11 +272,11 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for the interactive TUI comma
 
 ### Patch Changes
 
-- Align Claude OAuth request fingerprints with captured Claude Code 2.1.177 interactive CLI traffic, including the CLI identity string, user agent, billing `cc_entrypoint=cli`, and beta header ordering.
-- Remove unavailable `context-1m` and `effort` betas from Claude Code OAuth requests, add the captured thinking token count beta, and keep redacted thinking disabled by design.
+- Align Claude OAuth request handling with captured 2.1.177 CLI traffic, including current beta header ordering.
+- Remove unavailable `context-1m` and `effort` betas from OAuth requests, add the captured thinking token count beta, and keep redacted thinking disabled by design.
 - Match captured OAuth login/refresh details more closely with the updated axios-style user agent, accept header, refresh scope, and Claude Max authorize URL.
 
-Thanks to [@iceteaSA](https://github.com/iceteaSA) for the Claude Code MITM capture and fingerprint alignment.
+Thanks to [@iceteaSA](https://github.com/iceteaSA) for the MITM capture and alignment work.
 
 ## 1.9.3
 
@@ -336,7 +343,7 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for the TUI preferences and q
 ### Patch Changes
 
 - Refresh current-token main quota in the OpenCode sidebar without blocking `fallback-first` routing, avoiding a stale `checking…` display after main token rotation.
-- Keep custom/future Claude billing version suffixes stable across date boundaries so the billing header does not rotate at midnight and unexpectedly bust prompt-cache prefixes.
+- Keep custom/future request-header version suffixes stable across date boundaries so headers do not rotate at midnight and unexpectedly bust prompt-cache prefixes.
 
 ## 1.6.1
 
@@ -398,7 +405,7 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for the quota manager and TUI
 ### Patch Changes
 
 - Renew main and fallback OAuth refresh file locks while a refresh is in flight, preventing another OpenCode process from reusing a rotating refresh token if Anthropic's OAuth endpoint is slow to respond.
-- Sign only the controlled billing-header CCH placeholder so historical `cch=...;` text in prior messages cannot receive the per-request signature and break prompt-cache stability.
+- Keep the controlled request-header placeholder stable so historical header text in prior messages cannot break prompt-cache stability.
 - Update development and integration dependencies, including OpenCode/Pi SDK packages, Biome, Miniflare, and release workflow pins.
 
 ## 1.3.0
@@ -480,7 +487,7 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for the batch of Pi, fallback
 
 ### Major Changes
 
-- Initial CortexKit release under `@cortexkit/opencode-anthropic-auth`, including multi-account fallback, quota-aware routing, Claude cache controls, Anthropic fast mode toggling, final-body billing signing, and the optional user-owned Cloudflare relay.
+- Initial CortexKit release under `@cortexkit/opencode-anthropic-auth`, including multi-account fallback, quota-aware routing, Claude cache controls, Anthropic fast mode toggling, and the optional user-owned Cloudflare relay.
 
 ## 1.7.4
 

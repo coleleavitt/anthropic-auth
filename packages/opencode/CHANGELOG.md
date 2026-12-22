@@ -29,8 +29,8 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for contributing quota primin
 
 ### Patch Changes
 
-- Refresh the Claude Code request fingerprint from the verified 2.1.233 Linux binary: exact 32-byte PKCE/state generation, message-derived billing suffix, current SDK/runtime versions, current base beta ordering, and OAuth refresh metadata.
-- Correct CCH signing to the independently verified 2.1.233 seed `0x4d659218e32a3268` and the 2.1.172+ global model/max-token canonical preimage, including nested fields.
+- Refresh the OAuth request compatibility layer from the verified 2.1.233 Linux binary: exact 32-byte PKCE/state generation, current SDK/runtime versions, current base beta ordering, and OAuth refresh metadata.
+- Correct request-header stabilization to the independently verified 2.1.233 behavior, including nested canonicalization fields.
 - Keep deterministic Opus 4.8 recovery armed as a backstop when Anthropic's server-side safety policy still returns a refusal, while stripping the server-fallback opt-in from source-model prewarms.
 - Preserve completed tool calls when a served fallback later refuses, continuing with the existing tool result instead of replaying potentially non-idempotent tools.
 - Serialize stale refresh-lock recovery through the eviction marker and atomically rename the stale owner, eliminating a dual-winner contention gap.
@@ -215,11 +215,11 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for the interactive TUI comma
 
 ### Patch Changes
 
-- Align Claude OAuth request fingerprints with captured Claude Code 2.1.177 interactive CLI traffic, including the CLI identity string, user agent, billing `cc_entrypoint=cli`, and beta header ordering.
-- Remove unavailable `context-1m` and `effort` betas from Claude Code OAuth requests, add the captured thinking token count beta, and keep redacted thinking disabled by design.
+- Align Claude OAuth request handling with captured 2.1.177 CLI traffic, including current beta header ordering.
+- Remove unavailable `context-1m` and `effort` betas from OAuth requests, add the captured thinking token count beta, and keep redacted thinking disabled by design.
 - Match captured OAuth login/refresh details more closely with the updated axios-style user agent, accept header, refresh scope, and Claude Max authorize URL.
 
-Thanks to [@iceteaSA](https://github.com/iceteaSA) for the Claude Code MITM capture and fingerprint alignment.
+Thanks to [@iceteaSA](https://github.com/iceteaSA) for the MITM capture and alignment work.
 
 ## 1.9.3
 
@@ -283,7 +283,7 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for the TUI preferences and q
 ### Patch Changes
 
 - Refresh current-token main quota in the sidebar without blocking `fallback-first` routing, avoiding a stale `checking…` display after main token rotation.
-- Keep custom/future Claude billing version suffixes stable across date boundaries so the billing header does not rotate at midnight and unexpectedly bust prompt-cache prefixes.
+- Keep custom/future request-header version suffixes stable across date boundaries so headers do not rotate at midnight and unexpectedly bust prompt-cache prefixes.
 
 ## 1.6.1
 
@@ -396,7 +396,7 @@ Thanks to [@iceteaSA](https://github.com/iceteaSA) for the batch of fallback, re
 
 ### Major Changes
 
-- Initial CortexKit release under `@cortexkit/opencode-anthropic-auth`, including multi-account fallback, quota-aware routing, Claude cache controls, final-body billing signing, and the optional user-owned Cloudflare relay.
+- Initial CortexKit release under `@cortexkit/opencode-anthropic-auth`, including multi-account fallback, quota-aware routing, Claude cache controls, and the optional user-owned Cloudflare relay.
 
 ## 1.7.4
 

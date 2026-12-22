@@ -28,7 +28,7 @@ OpenAI/Codex analogue) · **[G+A]** generic mechanism wrapping a provider-specif
 
 ## A. Auth & token lifecycle — [G+A]
 
-- **What:** OAuth login to Claude Max / Console; long-lived main-token auto-refresh; Claude Code
+- **What:** OAuth login to Claude Max / Console; long-lived main-token auto-refresh; installation
   identity bootstrap.
 - **How:** `core/auth.ts` — `authorize(mode)` builds the PKCE authorize URL (`pkce.ts`), `exchange()`
   trades code→tokens, `refreshClaudeOAuthToken()` refreshes with retry + `Retry-After` parse +
@@ -36,24 +36,24 @@ OpenAI/Codex analogue) · **[G+A]** generic mechanism wrapping a provider-specif
   (index.ts): shared inflight promise (dedup), cross-process **file-lock + lease** serialization,
   persisted 429 backoff, and a background timer that refreshes before expiry.
 - **Coupling:** refresh/retry/backoff/lease machinery **[G]**; OAuth endpoints, scopes, `CLIENT_ID`,
-  Claude Code bootstrap (`claude-code.ts` device/account_uuid/session → `metadata.user_id`) **[A]**.
+  Installation identity bootstrap (device/account_uuid/session → `metadata.user_id`) **[A]**.
 
 ## B. Request transform pipeline — [A] (the provider heart)
 
-- **What:** Rewrites every Anthropic request so an OAuth/Claude-Code-identity call is accepted and
-  billed correctly; reverses tool-name munging on the streamed response.
+- **What:** Transforms every Anthropic request for the configured account; reverses tool-name
+  munging on the streamed response.
 - **How:** `opencode/transform.ts` — `rewriteUrl()` (adds `?beta=true`, base-URL override);
   `rewriteRequestBody()` pipeline: strip trailing assistant msgs → normalize Fable/Mythos thinking →
-  inject billing header → sanitize system prompt (remove OpenCode identity, prepend Claude Code
-  identity; `sanitize-memo.ts` memoized + `prompt-context.ts`) → apply cache strategy → add fast mode
+  sanitize system prompt (`sanitize-memo.ts` memoized + `prompt-context.ts`) → apply cache strategy →
+  add fast mode
   → prefix tool names `mcp_` → opt eligible Fable 5/Opus 5 OAuth calls into server-side safety fallback
-  → restore fallback boundary markers → sign body with `cch` (xxhash). `createStrippedStream()` reverses
+  → restore fallback boundary markers. `createStrippedStream()` reverses
   the tool prefix in SSE events and rewrites Anthropic `fallback` blocks into hidden signed markers that
   OpenCode can persist. `server-fallback.ts` classifies handoff/sticky/restored outcomes and preserves
   completed tool calls when a served fallback later refuses. An unabsorbed server-policy refusal activates
   the deterministic 10-response Opus 4.8 path as a backstop; `legacy` mode uses that path exclusively.
   Fail-closed: returns original body on parse failure.
-- **Coupling:** almost entirely **[A]** (Claude headers, betas, identity, cch, Anthropic SSE shape).
+- **Coupling:** almost entirely **[A]** (Anthropic headers, betas, and SSE shape).
   The pipeline *structure* (buffer body → transform → re-serialize → sign) is the [G] graft pattern
   openai-auth reuses with a Codex core.
 
@@ -191,7 +191,7 @@ rotating logger + `/logging` cmd · cacheKeep per-warm cost logging · RPC multi
 `/account` mgmt + OSC-52 · persistent-cachekeep auto-arm + subagent mode.
 
 **provider-specific (stay per-plugin, NOT parity gaps):** anthropic — 1h-cache modes (`/claude-cache`),
-fast mode (`/claude-fast`), Fable/Mythos models, cch/Claude-Code identity, relay. openai — web_search
+fast mode (`/claude-fast`), Fable/Mythos models, relay. openai — web_search
 prompt-cache stabilizer, WS/raw-WS transports, Codex rewrite, x-codex-* passive quota.
 
 **Agreed unified surface — LOCKED 2026-06-18 (7 shared command nouns, same modal UX):** quota · account ·

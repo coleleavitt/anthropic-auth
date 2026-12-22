@@ -348,6 +348,76 @@ function convertMessages(
   return result
 }
 
+// senpi's transcript form (pi-ai TranscriptContext): `systemPrompt` and `tools`
+// travel as `role: "system"` messages, and a later one may append text, patch
+// named sections, or add and remove tools. pi-ai 0.84 has no type for it.
+interface TranscriptSystemMessage {
+  role: 'system'
+  content: string | Array<{ type: string; text?: string }>
+  sections?: Record<string, string | null>
+  toolsAdded?: Tool[]
+  toolsRemoved?: Array<{ name: string }>
+}
+
+function transcriptText(content: TranscriptSystemMessage['content']): string {
+  if (typeof content === 'string') return content
+  return content
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text ?? '')
+    .join('\n')
+}
+
+/**
+ * Return the context in Pi's `{ systemPrompt, messages, tools }` shape.
+ *
+ * senpi hands providers a transcript whose system prompt and tools live in
+ * system messages; read as a Pi context it has neither. Anthropic has no
+ * mid-conversation system messages, so every system message is replayed into
+ * one prompt and one tool set, as senpi's `collapseSystemMessages` does.
+ * `configurationUpdate` messages carry an OpenAI effort switch and are dropped.
+ * A Pi context has neither role and is returned unchanged.
+ */
+export function toPiContext(context: Context): Context {
+  const entries = context.messages as Array<{ role: string }>
+  if (
+    !entries.some(
+      (entry) =>
+        entry.role === 'system' || entry.role === 'configurationUpdate',
+    )
+  ) {
+    return context
+  }
+  const content: string[] = []
+  const sections = new Map<string, string>()
+  const tools = new Map<string, Tool>()
+  const messages: Message[] = []
+  for (const entry of entries) {
+    if (entry.role === 'configurationUpdate') continue
+    if (entry.role !== 'system') {
+      messages.push(entry as Message)
+      continue
+    }
+    const system = entry as TranscriptSystemMessage
+    const text = transcriptText(system.content)
+    if (text) content.push(text)
+    for (const [name, value] of Object.entries(system.sections ?? {})) {
+      if (value === null) sections.delete(name)
+      else sections.set(name, value)
+    }
+    for (const tool of system.toolsRemoved ?? []) tools.delete(tool.name)
+    for (const tool of system.toolsAdded ?? []) tools.set(tool.name, tool)
+  }
+  const systemPrompt = [content.join('\n\n'), ...sections.values()]
+    .filter((part) => part.length > 0)
+    .join('\n\n')
+  return {
+    ...context,
+    ...(systemPrompt ? { systemPrompt } : {}),
+    messages,
+    ...(tools.size > 0 ? { tools: [...tools.values()] } : {}),
+  }
+}
+
 function convertTools(
   tools: Tool[] | undefined,
 ): AnthropicRequestBody['tools'] {

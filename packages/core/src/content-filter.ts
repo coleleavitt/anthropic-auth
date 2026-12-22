@@ -19,9 +19,9 @@ import {
   SELF_TEST_CLASSIFY_CASES,
   SELF_TEST_REWRITE_CASES,
   STRIP_PATTERNS,
-} from './content-filter-terms'
+} from './content-filter-terms.js'
 
-export { getContentFilterTermDictionaries } from './content-filter-terms'
+export { getContentFilterTermDictionaries } from './content-filter-terms.js'
 
 // ========== TYPES ==========
 

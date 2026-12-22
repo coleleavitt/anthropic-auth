@@ -13,8 +13,8 @@ import {
   type ContentFilterSummary,
   type EvictionOverride,
   filterRequestBody,
-} from './content-filter'
-import { getSurrogateThreshold, predictRefusal } from './refusal-surrogate'
+} from './content-filter.js'
+import { getSurrogateThreshold, predictRefusal } from './refusal-surrogate.js'
 
 export interface RefusalGuardResult {
   body: Record<string, unknown>

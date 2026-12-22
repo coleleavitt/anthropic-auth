@@ -18,8 +18,8 @@
  * eviction, never a dropped request).
  */
 import { createHash } from 'node:crypto'
-import { REFUSAL_SURROGATE_MODEL } from './refusal-surrogate-model'
-import type { SurrogateModel } from './refusal-surrogate-types'
+import { REFUSAL_SURROGATE_MODEL } from './refusal-surrogate-model.js'
+import type { SurrogateModel } from './refusal-surrogate-types.js'
 
 const MODEL: SurrogateModel = REFUSAL_SURROGATE_MODEL
 

@@ -26,9 +26,9 @@ import {
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import type { ContentFilterSummary } from './content-filter'
-import { LEGACY_TRIGGER_PATTERNS } from './content-filter-terms'
-import { logger } from './logger'
+import type { ContentFilterSummary } from './content-filter.js'
+import { LEGACY_TRIGGER_PATTERNS } from './content-filter-terms.js'
+import { logger } from './logger.js'
 
 /**
  * Log directory. REFUSAL_LOG_DIR overrides it for test isolation. Resolved on

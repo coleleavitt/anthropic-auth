@@ -8,7 +8,7 @@
  * 4. Periodic Sanitization - Run full-context cleanup passes
  */
 
-import { classify } from './content-filter'
+import { classify } from './content-filter.js'
 
 // ========== TYPES ==========
 
